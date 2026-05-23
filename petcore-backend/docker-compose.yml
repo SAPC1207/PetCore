@@ -1,0 +1,53 @@
+version: '3.9'
+
+services:
+
+  # ── Base de datos PostgreSQL ──────────────────────────────────────────────
+  postgres:
+    image: postgres:15-alpine
+    container_name: petcore_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB:       petcore_db
+      POSTGRES_USER:     petcore_user
+      POSTGRES_PASSWORD: petcore_pass
+    ports:
+      - '5432:5432'
+    volumes:
+      - petcore_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U petcore_user -d petcore_db']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Backend Node.js ───────────────────────────────────────────────────────
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: petcore_backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT:           4000
+      NODE_ENV:       development
+      DB_HOST:        postgres
+      DB_PORT:        5432
+      DB_NAME:        petcore_db
+      DB_USER:        petcore_user
+      DB_PASSWORD:    petcore_pass
+      JWT_SECRET:     petcore_jwt_secret_cambiar_en_produccion
+      JWT_EXPIRES_IN: 24h
+      CLIENT_URL:     http://localhost:5173
+    ports:
+      - '4000:4000'
+    volumes:
+      - .:/app
+      - /app/node_modules
+    command: npm run dev
+
+volumes:
+  petcore_pgdata:
